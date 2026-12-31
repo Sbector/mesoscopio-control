@@ -117,6 +117,7 @@ Incluye un tope inferior de 4 mm. Sin funda ni cable conectado abajo. Cuenta: al
 ### Primero: comprobar de qué lado están las cámaras
 
 - [ ] **La lámina 5 parece tener el celular en espejo.** Dibuja las cámaras junto al borde izquierdo, visto desde la pantalla y con la cámara arriba. En el S24 FE deberían quedar detrás del borde **derecho**, el de los botones. Comprobarlo con el teléfono en la mano antes de tocar la placa. Si se confirma, también afecta a la posición horizontal.
+- [ ] **POR CONFIRMAR, no modificar la placa por esto todavía.** Primera revisión con el teléfono: que las cámaras quedan del lado izquierdo, pero falta saber si se miró desde la pantalla o desde atrás. Izquierdo desde la pantalla: la lámina 5 está bien. Izquierdo desde atrás: la lámina está en espejo.
 
 ### Qué cambiar
 
@@ -139,6 +140,15 @@ Incluye un tope inferior de 4 mm. Sin funda ni cable conectado abajo. Cuenta: al
 3. El espacio entre celular, mordazas y brazo en las dos posiciones.
 4. Que las ranuras nuevas no debiliten la placa ni toquen el piñón (10), la corona (9) ni los 4 tornillos.
 5. Que el celular derecho no vibre ni se deslice con unos 60 mm fuera de la placa.
+
+## 7. Objetivo futuro: que sirva para casi cualquier celular
+
+No es para esta versión. Sirve para no cerrar el camino al rediseñar el soporte.
+
+- Lo que hoy depende del S24 FE: tamaño (162 × 77.3 × 8 mm), posición del lente principal (31.1 y 13.5 mm a los bordes), lugar de los botones y hueco de 52.4 mm para sus 3 cámaras.
+- Idea a estudiar: dejar fijas la caja de luz, el filtro y la unión al brazo, y poner encima un **soporte ajustable en dos direcciones**, para llevar el lente principal de cada celular al eje del filtro.
+- Si no complica las piezas de ahora, conviene que lo propio de cada celular quede en una pieza que se pueda cambiar sin tocar la luz ni el brazo.
+- Los ángulos mínimos de la sección 6 cambian con cada celular: dependen de cuánto cuelga por debajo del lente. El software tendrá que pedir esa medida.
 
 ## Lo que no cambia
 
