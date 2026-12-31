@@ -71,3 +71,19 @@ test('la conexión Bluetooth numera, responde, avisa y falla bien', async () => 
   cuelga = 9;
   await assert.rejects(b.enlazar(), { motivo: 'enlace', fase: 'Abriendo la conexión' });
 });
+
+test('si los avisos se atoran, sigue leyendo', { timeout: 20000 }, async () => {
+  const cola = [], disp = new EventTarget(), aviso = new EventTarget();
+  let ocupado = 0;
+  const una = async f => { assert.equal(ocupado++, 0, 'dos operaciones a la vez'); await new Promise(r => setTimeout(r, 2)); ocupado--; return f(); };
+  aviso.properties = { read: true };
+  aviso.startNotifications = () => new Promise(() => {});  // nunca responde
+  aviso.readValue = () => una(() => new DataView(new TextEncoder().encode(cola.shift() ?? '').buffer));
+  const orden = { writeValueWithResponse: b => una(() => { const [n, o] = new TextDecoder().decode(b).split(' '); cola.push(`0 ESTADO lista`, o === 'MOVER' ? `${n} LISTO 9.00 40.00` : `${n} HOLA 1 140`); }) };
+  disp.gatt = { connected: false, disconnect() { this.connected = false; }, async connect() { this.connected = true; return { getPrimaryService: async () => ({ getCharacteristic: async u => u.startsWith('6d65736f-0002') ? orden : aviso }) }; } };
+  Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => disp } }, configurable: true });
+  const b = new Base();
+  await b.conectar();
+  assert.deepEqual(await b.mover(9, 40), [9, 40]);
+  disp.gatt.connected = false;
+});

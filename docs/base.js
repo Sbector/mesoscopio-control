@@ -27,7 +27,8 @@ export class Base {
   // Chrome puede quedarse esperando sin fin: cada fase tiene límite y se intenta dos veces.
   async enlazar() {
     for (let intento = 1; ; intento++) {
-      try { await this.#enlazar(); return; } catch (e) {
+      try { await this.#enlazar(this.#sinAvisos); return; } catch (e) {
+        if (e.fase === 'Activando los avisos') this.#sinAvisos = true;
         this.#disp.gatt.disconnect();
         if (intento === 2) throw e;
         await espera(800);
@@ -42,7 +43,9 @@ export class Base {
     catch (e) { throw e instanceof FallaBase ? e : Object.assign(new FallaBase('enlace'), { fase: nombre, detalle: `${e.name}: ${e.message}` }); }
     finally { clearTimeout(t); }
   }
-  async #enlazar() {
+  // Con leyendo = true no usa avisos: pregunta a la base cada 120 ms. Hay celulares que se atoran al activarlos.
+  async #enlazar(leyendo) {
+    this.#lectura = null;
     const gatt = await this.#fase('Abriendo la conexión', 20000, this.#disp.gatt.connect());
     const s = await this.#fase('Buscando el servicio de la base', 12000, gatt.getPrimaryService(SERVICIO));
     this.#orden = await this.#fase('Preparando las órdenes', 8000, s.getCharacteristic(ORDEN));
@@ -50,25 +53,40 @@ export class Base {
     this.#aviso = await this.#fase('Preparando los avisos', 8000, s.getCharacteristic(AVISO));
     this.#aviso.addEventListener('characteristicvaluechanged', this.#leer);
     this.#n = 0;  // la base reinicia la cuenta en cada conexión
-    await this.#fase('Activando los avisos', 8000, this.#aviso.startNotifications());
+    if (!leyendo) await this.#fase('Activando los avisos', 8000, this.#aviso.startNotifications());
+    else if (this.#aviso.properties?.read) this.#leerSiempre(this.#lectura = {});
+    else throw Object.assign(new FallaBase('enlace'), { fase: 'Activando los avisos', detalle: 'la base tiene un programa anterior' });
     this.alFase('Saludando a la base');
     await this.enviar('HOLA');
   }
-  #leer = e => {
-    const t = new TextDecoder().decode(e.target.value), [n, tipo, ...r] = t.split(' ');
+  #sinAvisos = false; #lectura = null; #turno = Promise.resolve();
+  // Android atiende una operación Bluetooth a la vez: lecturas y órdenes hacen fila.
+  #enFila(f) { const r = this.#turno.then(f); this.#turno = r.catch(() => {}); return r; }
+  async #leerSiempre(yo) {
+    while (this.#lectura === yo && this.conectada) {
+      try {
+        const v = await this.#enFila(() => this.#aviso.readValue());
+        if (v.byteLength) { if (this.#lectura === yo) this.#recibir(v); continue; }
+      } catch { /* si se cortó, lo dice gattserverdisconnected */ }
+      await espera(120);
+    }
+  }
+  #leer = e => { if (!this.#lectura) this.#recibir(e.target.value); };
+  #recibir(v) {
+    const t = new TextDecoder().decode(v), [n, tipo, ...r] = t.split(' ');
     if (n === '0') { this.alAviso([tipo, ...r].join(' ')); return; }
     const p = this.#pendientes.get(+n);
     if (!p) return;
     this.#pendientes.delete(+n);
     if (tipo === 'ERROR') p.no(new FallaBase(r[0])); else p.si(r.map(Number));
-  };
+  }
   async enviar(texto, limite = 8000) {
     if (!this.conectada) throw new FallaBase('desconectada');
     const n = ++this.#n;
     const res = new Promise((si, no) => this.#pendientes.set(n, { si, no }));
     res.catch(() => {});
     try {
-      await this.#orden.writeValueWithResponse(new TextEncoder().encode(`${n} ${texto}`));
+      await this.#enFila(() => this.#orden.writeValueWithResponse(new TextEncoder().encode(`${n} ${texto}`)));
     } catch { this.#pendientes.delete(n); throw new FallaBase(this.conectada ? 'escritura' : 'desconectada'); }
     let t;
     const fin = new Promise((_, no) => { t = setTimeout(() => { this.#pendientes.delete(n); no(new FallaBase('sin respuesta')); }, limite); });

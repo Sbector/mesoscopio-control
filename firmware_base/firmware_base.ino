@@ -31,15 +31,18 @@ volatile uint16_t idControl = 0xFFFF;
 #define SERVICIO_WEB "6d65736f-0001-4d65-8000-5c6f70696f01"
 #define ORDEN_WEB "6d65736f-0002-4d65-8000-5c6f70696f01"
 #define AVISO_WEB "6d65736f-0003-4d65-8000-5c6f70696f01"
-constexpr size_t LARGO_ORDEN = 48;
-QueueHandle_t ordenes;
+constexpr size_t LARGO_ORDEN = 48, LARGO_AVISO = 64;
+QueueHandle_t ordenes, salientes;
 NimBLECharacteristic* aviso;
-volatile bool web = false, webNueva = false;
+volatile bool web = false, webNueva = false, suscrita = false;
+volatile uint32_t suscritaEn = 0;
 volatile uint16_t idWeb = 0xFFFF;
 void enviarWeb(const char* s) {
   if (!web) return;
-  aviso->setValue((const uint8_t*)s, strlen(s));
-  aviso->notify();
+  if (suscrita) { aviso->notify((const uint8_t*)s, strlen(s)); return; }
+  char t[LARGO_AVISO] = "";  // sin avisos: la webapp los recoge leyendo
+  strlcpy(t, s, sizeof t);
+  if (xQueueSend(salientes, t, 0) != pdTRUE) { char viejo[LARGO_AVISO]; xQueueReceive(salientes, viejo, 0); xQueueSend(salientes, t, 0); }
 }
 
 struct Conexion : NimBLEServerCallbacks {
@@ -47,7 +50,7 @@ struct Conexion : NimBLEServerCallbacks {
   void onDisconnect(NimBLEServer*, NimBLEConnInfo& i, int motivo) override {
     Serial.printf("Bluetooth: desconectado (%d)\n", motivo);
     if (i.getConnHandle() == idControl) { conectado = false; idControl = 0xFFFF; }
-    if (i.getConnHandle() == idWeb) { web = false; idWeb = 0xFFFF; }
+    if (i.getConnHandle() == idWeb) { web = false; suscrita = false; idWeb = 0xFFFF; }
     NimBLEDevice::startAdvertising();
   }
   void onAuthenticationComplete(NimBLEConnInfo& i) override {
@@ -67,8 +70,13 @@ struct Ordenes : NimBLECharacteristicCallbacks {
 };
 struct Avisos : NimBLECharacteristicCallbacks {
   void onSubscribe(NimBLECharacteristic*, NimBLEConnInfo& i, uint16_t v) override {
-    if (v) { Serial.println("Bluetooth: webapp lista"); idWeb = i.getConnHandle(); web = true; webNueva = true; }
-    else if (i.getConnHandle() == idWeb) { web = false; idWeb = 0xFFFF; }
+    if (v) { Serial.println("Bluetooth: webapp lista"); idWeb = i.getConnHandle(); suscritaEn = millis(); suscrita = true; web = true; webNueva = true; }
+    else if (i.getConnHandle() == idWeb) { web = false; suscrita = false; idWeb = 0xFFFF; }
+  }
+  void onRead(NimBLECharacteristic* c, NimBLEConnInfo&) override {
+    char t[LARGO_AVISO] = "";
+    xQueueReceive(salientes, t, 0);
+    c->setValue((const uint8_t*)t, strlen(t));
   }
 };
 
@@ -105,7 +113,7 @@ void iniciarBluetooth() {
   } else {
     auto* servicio = servidor->createService(SERVICIO_WEB);
     servicio->createCharacteristic(ORDEN_WEB, NIMBLE_PROPERTY::WRITE)->setCallbacks(new Ordenes());
-    aviso = servicio->createCharacteristic(AVISO_WEB, NIMBLE_PROPERTY::NOTIFY);
+    aviso = servicio->createCharacteristic(AVISO_WEB, NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ);
     aviso->setCallbacks(new Avisos());
     anuncio->addServiceUUID(SERVICIO_WEB);
   }
@@ -251,6 +259,7 @@ void setup() {
   int lente = memoria.getInt("lente", 140);
   captura.distancia = distanciaValida(lente) ? lente : 140;
   ordenes = xQueueCreate(8, LARGO_ORDEN);
+  salientes = xQueueCreate(8, LARGO_AVISO);
   iniciarBluetooth();
   for (int i = 0; i < 10; i++) { base.actualizar(); delay(1); }
 }
@@ -259,11 +268,12 @@ void loop() {
   static String linea;
   base.actualizar();
   leerBoton();
-  if (webNueva) { webNueva = false; protocolo.reiniciar(); }
+  if (webNueva) { webNueva = false; xQueueReset(salientes); protocolo.reiniciar(); }
   char o[LARGO_ORDEN];
   while (xQueueReceive(ordenes, o, 0) == pdTRUE) protocolo.recibir(o);
   captura.actualizar();
-  protocolo.actualizar();
+  // Tras suscribirse se espera un poco, para no avisar mientras el celular termina de activarlo.
+  if (!suscrita || millis() - suscritaEn > 300) protocolo.actualizar();
   mostrarLed();
   while (Serial.available()) {
     char c = Serial.read();
