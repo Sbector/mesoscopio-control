@@ -1,7 +1,10 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d1f1f);--ink:light-dark(#102525,#e8f2f1);--soft:light-dark(#dcebea,#173534);--line:light-dark(#6f9997,#4c7a77);--act:#b93a1b}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
-header{background:#144444;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:baseline}
+#app{position:fixed;inset:0;overflow:auto;background:var(--bg)}
+/* De cabeza: gira todo menos la vista de la cámara, que debe coincidir con lo que hay detrás del celular. */
+.girada #app,.girada video,.girada canvas{rotate:180deg}
+header{gap:12px;background:#144444;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}header button{width:auto;min-height:44px;margin:0;font-size:15px;background:none;color:#fff;border-color:#8fb3b1;padding:6px 12px}header p{margin-left:auto!important;white-space:nowrap}
 h1{font-size:22px;margin:0}header p{margin:0;font-size:15px}h2{font-size:28px;line-height:1.1;margin:22px 0 10px}p{margin:0 0 14px}
 main{max-width:640px;margin:auto;padding:0 16px 40px}
 #visor{background:#061212;position:relative}video{display:block;width:100%;height:42vh;object-fit:contain}
@@ -17,3 +20,5 @@ button.p{background:var(--act);border-color:var(--act);color:#fff}button.r{color
 .desl{display:block;margin:0 0 14px;font-weight:600}.desl input{width:100%;height:44px;accent-color:var(--act)}.desl span{display:flex;justify-content:space-between;font-weight:400;font-size:15px}.desl i{font-style:normal}
 canvas{display:block;width:100%;border-radius:10px;background:var(--soft);margin:0 0 14px}
 #cuenta{font-size:22px}#cuenta b{font-size:64px;line-height:1}progress{width:100%;height:18px;accent-color:var(--act)}
+@media(orientation:landscape) and (max-height:560px){#app:has(#visor:not([hidden])){display:grid;grid-template:auto 1fr/1fr 1fr}
+#app:has(#visor:not([hidden])) header{grid-column:1/-1}#visor:not([hidden]){position:sticky;top:0;height:calc(100vh - 66px)}video{height:100%}main{width:100%}}

@@ -25,7 +25,7 @@ function ir(n) {
   $('paso').textContent = `Paso ${n} de 5`;
   $('visor').hidden = !camara.lista || n < 3;
   avisar('');
-  scrollTo(0, 0);
+  $('app').scrollTo(0, 0);
 }
 // Desactiva el botón mientras trabaja y muestra el error, si lo hay.
 const accion = (id, f) => { $(id).onclick = async () => {
@@ -46,7 +46,8 @@ async function conectar(nueva) {
     if (t === 'ESTADO sin_origen' && captura && !captura.parada) pararCaptura();  // botón largo de la base
     if (t === 'DESCONECTADA' && !captura) avisar(MOTIVOS.desconectada, true);
   };
-  ir(2);
+  avisar('');
+  $('s1a').hidden = true; $('s1b').hidden = false;
 }
 accion('conectar', async () => {
   if (!navigator.bluetooth) throw falla('Este navegador no puede usar Bluetooth. Abre la página en Chrome, en un celular Android.');
@@ -58,6 +59,30 @@ accion('conectar', async () => {
 });
 accion('demo', () => conectar(new BaseDemo()));
 
+// Todo lo que pide Chrome con ventanas propias va aquí: esas ventanas no se pueden girar.
+let permitida = false;
+const seguirListo = () => { $('listo').disabled = !(permitida && raiz); };
+accion('permiso', async () => {
+  await abrirCamara();
+  camara.cerrar();
+  permitida = true;
+  $('permiso').textContent = 'Cámara permitida';
+  seguirListo();
+});
+accion('listo', async () => ir(2));
+
+// Girar la pantalla: Chrome no gira solo cuando el celular está de cabeza.
+const girada = () => document.documentElement.classList.contains('girada');
+function girar(si) { document.documentElement.classList.toggle('girada', si); $('girar').setAttribute('aria-pressed', si); }
+try { girar(localStorage.girada === '1'); } catch { /* sin memoria */ }
+$('girar').onclick = () => { girar(!girada()); try { localStorage.girada = girada() ? '1' : '0'; } catch { /* sin memoria */ } };
+
+// Al inclinarse el brazo el celular podría girar la pantalla, y con ella las fotos.
+async function fijarPantalla() {
+  try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock(screen.orientation.type); } catch { /* sigue sin fijarla */ }
+}
+function soltarPantalla() { try { screen.orientation.unlock(); } catch { /* nada que soltar */ } if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+
 // 2. Preparar
 for (const r of document.querySelectorAll('[name=tam]')) r.onchange = () => $('lente').textContent = lente() + ' mm';
 accion('mover', async () => {
@@ -67,15 +92,17 @@ accion('mover', async () => {
   await base.origen();
   await base.mover(0, 45);
   ir(3);
+  await verCamara();
 });
 
 // 3. Ajustar la imagen
-accion('camara', async () => {
+async function abrirCamara() {
   try { await camara.abrir(); } catch (e) {
     throw falla(e.name === 'NotAllowedError' ? 'Falta el permiso de cámara. Actívalo en los ajustes de Chrome para esta página.' : 'No se pudo abrir la cámara. Cierra otras apps que la estén usando.');
   }
-  $('visor').hidden = false; $('s3a').hidden = true; $('s3b').hidden = false;
-});
+}
+const verCamara = async () => { if (!camara.lista) await abrirCamara(); $('visor').hidden = false; $('s3a').hidden = true; $('s3b').hidden = false; };
+accion('camara', verCamara);
 async function probarFoto() {
   avisar('Tomando una foto de prueba…');
   const { img, datos } = await camara.foto(), c = $('recorte');
@@ -108,7 +135,8 @@ accion('carpeta', async () => {
   if (!window.showDirectoryPicker) throw falla('Este navegador no puede guardar en una carpeta. Actualiza Chrome.');
   raiz = await showDirectoryPicker({ mode: 'readwrite', id: 'mesoscopio' });
   $('nombre').textContent = 'Se guardará en: ' + raiz.name;
-  $('iniciar').disabled = false;
+  $('carpeta').textContent = 'Cambiar la carpeta';
+  seguirListo();
 });
 async function escribir(nombre, datos) {
   const a = await (await carpeta.getFileHandle(nombre, { create: true })).createWritable();
@@ -117,16 +145,17 @@ async function escribir(nombre, datos) {
 const guardarSesion = () => escribir('sesion.json', JSON.stringify(sesion, null, 1));
 $('iniciar').onclick = async () => {
   $('iniciar').disabled = true;
+  await fijarPantalla();
   try {
     if (pasada === 1) {
       carpeta = await raiz.getDirectoryHandle('mesoscopio_' + fechaLocal(new Date()), { create: true });
       sesion = { version: 1, inicio: new Date().toISOString(), lente_mm: lente(), fotos: [] };
     }
-    sesion.camara = camara.ajustes; sesion.programa = programa();
+    sesion.camara = camara.ajustes; sesion.de_cabeza = girada(); sesion.programa = programa();
     await guardarSesion();
     await capturar();
   } catch (e) { console.warn(e); avisar(MOTIVOS[e.motivo] ?? 'No se pudo empezar: ' + e.message, true); }
-  finally { $('iniciar').disabled = !raiz; }
+  finally { $('iniciar').disabled = false; soltarPantalla(); }
 };
 
 // 5. Capturar
@@ -183,7 +212,7 @@ $('pausa').onclick = () => { if (captura?.pausada) captura.seguir(); else captur
 async function pararCaptura() { await captura?.parar(); }
 $('parar').onclick = pararCaptura;
 // Voltear conserva la carpeta; el brazo busca el origen y se vuelve a ajustar la imagen.
-const preparar = n => { pasada = n; if (n === 1 && raiz) $('iniciar').disabled = false; $('s3c').hidden = true; ir(2); };
+const preparar = n => { pasada = n; $('s3c').hidden = true; ir(2); };
 $('voltear').onclick = () => { const n = repetir; preparar(n); if (n > 1 && $('voltear').textContent.startsWith('Voltear')) avisar('Voltea el objeto y céntralo otra vez en el plato.'); };
 $('otro').onclick = () => preparar(1);
 
