@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Base, FallaBase } from '../docs/base.js';
-import { Captura, PROGRAMAS, posiciones, nombreFoto } from '../docs/secuencia.js';
+import { Captura, PROGRAMAS, anguloMinimo, posiciones, nombreFoto } from '../docs/secuencia.js';
 
 const foto = { img: { close() {} }, blob: {}, datos: { brillo: 100 } };
 const armar = (mover, extra = {}) => {
@@ -21,6 +21,21 @@ test('cada programa para en pasos completos y respeta el límite a 100 mm', () =
     assert.ok(l.every(p => p.brazo >= 10 && p.plato < 3600));
     assert.equal(new Set(l.map((p, i) => nombreFoto(i, 1, p))).size, l.length);
   }
+});
+test('con el celular derecho nunca llega a la mesa', () => {
+  const rad = Math.PI / 180;
+  for (const lente of [100, 120, 140, 160, 180]) {
+    const altura = g => 116 + lente * Math.sin(g * rad) - 134.9 * Math.cos(g * rad);
+    assert.ok(altura(anguloMinimo(lente, 'derecho')) >= 5, String(lente));
+    for (const k in PROGRAMAS) {
+      const l = posiciones(k, lente, 'derecho');
+      assert.ok(l.every(p => altura(p.brazo) >= 5));
+      assert.equal(new Set(l.map((p, i) => nombreFoto(i, 1, p))).size, l.length);
+    }
+  }
+  assert.equal(anguloMinimo(100, 'cabeza'), 10);
+  assert.equal(anguloMinimo(140, 'cabeza'), 0);
+  assert.equal(anguloMinimo(140, 'horizontal'), 0);
 });
 test('reconecta y repite la misma posición', async () => {
   let n = 0;

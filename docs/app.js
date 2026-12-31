@@ -1,11 +1,12 @@
 import { Base, BaseDemo, espera } from './base.js';
 import { Camara } from './camara.js';
-import { Captura, PROGRAMAS, posiciones } from './secuencia.js';
+import { Captura, PROGRAMAS, anguloMinimo, posiciones } from './secuencia.js';
 
 const $ = id => document.getElementById(id);
 const camara = new Camara($('video'));
 let base, captura = null, raiz = null, carpeta = null, sesion = null, pasada = 1, foco = null, bloqueo = null;
 const lente = () => +document.querySelector('[name=tam]:checked').value;
+const pose = () => document.querySelector('[name=pose]:checked').value;
 const programa = () => document.querySelector('[name=prog]:checked').value;
 
 const MOTIVOS = {
@@ -74,8 +75,7 @@ accion('listo', async () => ir(2));
 // Girar la pantalla: Chrome no gira solo cuando el celular está de cabeza.
 const girada = () => document.documentElement.classList.contains('girada');
 function girar(si) { document.documentElement.classList.toggle('girada', si); $('girar').setAttribute('aria-pressed', si); }
-try { girar(localStorage.girada === '1'); } catch { /* sin memoria */ }
-$('girar').onclick = () => { girar(!girada()); try { localStorage.girada = girada() ? '1' : '0'; } catch { /* sin memoria */ } };
+$('girar').onclick = () => girar(!girada());
 
 // Al inclinarse el brazo el celular podría girar la pantalla, y con ella las fotos.
 async function fijarPantalla() {
@@ -84,13 +84,25 @@ async function fijarPantalla() {
 function soltarPantalla() { try { screen.orientation.unlock(); } catch { /* nada que soltar */ } if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
 
 // 2. Preparar
-for (const r of document.querySelectorAll('[name=tam]')) r.onchange = () => $('lente').textContent = lente() + ' mm';
+const elegirPose = p => { document.querySelector(`[name=pose][value=${p}]`).checked = true; };
+function verPose() {
+  const min = anguloMinimo(lente(), pose());
+  $('pista').textContent = (pose() === 'cabeza' ? 'La pantalla se girará sola al mover el brazo. ' : '') + (min ? `El brazo bajará hasta ${min}°.` : 'El brazo bajará hasta 0°.');
+}
+for (const r of document.querySelectorAll('[name=tam]')) r.onchange = () => {
+  $('lente').textContent = lente() + ' mm';
+  if (pose() !== 'horizontal') elegirPose(lente() <= 100 ? 'cabeza' : 'derecho');
+  verPose();
+};
+for (const r of document.querySelectorAll('[name=pose]')) r.onchange = verPose;
+verPose();
 accion('mover', async () => {
   if (!base.conectada) await base.enlazar();
   avisar('Moviendo el brazo…');
   await base.lente(lente());
   await base.origen();
   await base.mover(0, 45);
+  girar(pose() === 'cabeza');
   ir(3);
   await verCamara();
 });
@@ -151,7 +163,7 @@ $('iniciar').onclick = async () => {
       carpeta = await raiz.getDirectoryHandle('mesoscopio_' + fechaLocal(new Date()), { create: true });
       sesion = { version: 1, inicio: new Date().toISOString(), lente_mm: lente(), fotos: [] };
     }
-    sesion.camara = camara.ajustes; sesion.de_cabeza = girada(); sesion.programa = programa();
+    sesion.camara = camara.ajustes; sesion.celular = pose(); sesion.programa = programa();
     await guardarSesion();
     await capturar();
   } catch (e) { console.warn(e); avisar(MOTIVOS[e.motivo] ?? 'No se pudo empezar: ' + e.message, true); }
@@ -166,7 +178,7 @@ const ver = (hechas, total, t0) => {
 };
 async function despierta() { try { bloqueo = await navigator.wakeLock?.request('screen'); } catch { /* sigue sin bloqueo */ } }
 async function capturar() {
-  const lista = posiciones(programa(), lente());
+  const lista = posiciones(programa(), lente(), pose());
   ir(5);
   $('durante').hidden = false; $('fin').hidden = true; $('pausa').textContent = 'Pausar'; $('t5').textContent = 'Capturando';
   let t0 = performance.now(), desde = 0;

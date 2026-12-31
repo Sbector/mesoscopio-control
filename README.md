@@ -1,6 +1,6 @@
 # Control del mesoscopio
 
-Programa y webapp para capturar objetos por fotogrametría con polarización cruzada. El aparato gira el objeto y mueve el celular de 0° a 90°; la webapp toma las fotos.
+Programa y webapp para capturar objetos por fotogrametría con polarización cruzada. El aparato gira el objeto y mueve el celular hasta 90° (el mínimo, de 0° a 13°, depende de la distancia y de la posición del celular); la webapp toma las fotos.
 
 | Carpeta | Qué hay |
 | --- | --- |

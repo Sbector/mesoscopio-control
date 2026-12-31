@@ -7,8 +7,12 @@ export const PROGRAMAS = {
   normal: { nombre: 'Normal', fotos: 40, alturas: [75, 50, 25, 5] },
   detallado: { nombre: 'Detallada', fotos: 50, alturas: [80, 60, 40, 20, 0] },
 };
-export function posiciones(prog, lente) {
-  const p = PROGRAMAS[prog], min = lente <= 100 ? 10 : 0, r = [];
+// Derecho, el celular cuelga unos 135 mm bajo el lente: estos ángulos dejan más de 5 mm hasta la mesa.
+// Calculados de las láminas v4; corregir con los del CAD.
+const MIN_DERECHO = { 100: 13, 120: 11, 140: 10, 160: 9, 180: 8 };
+export const anguloMinimo = (lente, pose) => Math.max(lente <= 100 ? 10 : 0, pose === 'derecho' ? MIN_DERECHO[lente] ?? 13 : 0);
+export function posiciones(prog, lente, pose = 'derecho') {
+  const p = PROGRAMAS[prog], min = anguloMinimo(lente, pose), r = [];
   p.alturas.forEach((h, v) => { for (let i = 0; i < p.fotos; i++) r.push({ plato: (v * p.fotos + i) * 360 / p.fotos, brazo: Math.max(h, min) }); });
   return r;
 }

@@ -43,5 +43,6 @@ Es el otro modo de la base. Escribe `modo control` y espera a que reinicie. Para
 - **LED:** fijo, lista; lento, trabajando; rápido, hay un aviso que se lee con `estado`.
 - **Órdenes:** `origen`, `iniciar`, `pausa`, `parar`, `foto`, `estado`, `mover PLATO BRAZO`, `lente 100` a `lente 180`, `programa rapido`, `programa normal`, `programa detallado`, `modo web`, `modo control`, `mesa si`, `mesa no`.
 - Al cambiar de agujeros en el brazo, escribe la distancia nueva con `lente`. Con 100 mm el brazo no baja de 10°.
+- En `modo control` coloca el celular **de cabeza o acostado, nunca derecho**: este modo baja hasta 0° o 5° y el celular derecho golpearía la mesa. La webapp sí limita el brazo según la posición.
 
 Con la webapp conectada, el botón corto pausa o sigue la captura de la webapp y el largo la para.

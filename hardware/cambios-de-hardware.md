@@ -9,13 +9,14 @@ Los cálculos de choques salen de las medidas de las láminas v4, no del modelo 
 2. **Interruptor de límite** tipo KW4-5, palanca con rodillo, 3 pines (SPDT).
 3. **Drivers A4988** (StepStick) en lugar de los TMC2209.
 4. **Conservar las 5 distancias del lente (100 a 180 mm).** Las cortas son para objetos muy pequeños. La cámara enfoca desde 8 cm.
+5. **Celular derecho como posición normal**, y de cabeza solo para objetos muy pequeños. Ver la sección 6 (nuevo).
 
 ## 1. Brazo de 0° a 90°
 
 - [ ] Rebajar o mover lo que hoy limite el brazo a 10° por abajo.
 - [ ] Mover el tope mecánico de arriba de "cerca de 90°" a unos **95°**, para que el brazo llegue a 90° reales y quede sitio para el interruptor.
 - [ ] Agregar un tope mecánico abajo, a unos **-2°**, para proteger el módulo si se pierden pasos.
-- [ ] Comprobar choques a 0° en las 5 distancias, con el teléfono en horizontal y en vertical. Con el brazo a 0° el centro del módulo queda a 116 mm de la mesa y el borde inferior del marco (Ø126) a unos 53 mm. El plato está a 66 mm.
+- [ ] Comprobar choques a 0° en las 5 distancias, con el teléfono en horizontal y de cabeza. Derecho no llega a 0°: ver la sección 6. Con el brazo a 0° el centro del módulo queda a 116 mm de la mesa y el borde inferior del marco (Ø126) a unos 53 mm. El plato está a 66 mm.
 
 | Lente a pivote | Frente del marco al centro del plato, a 0° | Resultado estimado |
 | --- | --- | --- |
@@ -95,6 +96,50 @@ Tamaño máximo para que la superficie quede a 80 mm o más del lente, con el ob
 
 - [ ] Marcar en el brazo cada par de agujeros con su distancia y su diámetro máximo.
 
+## 6. Soporte del celular: derecho y de cabeza
+
+Nuevo, 31 de diciembre de 2026. La posición normal pasa a ser **vertical derecho** (cámara arriba). **De cabeza** (cámara abajo, como en la v4) queda para objetos muy pequeños, con el lente a 100 mm. El cambio debe quedarse en el soporte: placa (7), mordazas (8) y tapa (15).
+
+### Hasta dónde baja el brazo con el celular derecho
+
+Derecho, el celular cuelga 130.9 mm por debajo del eje del lente (162 − 31.1). El pivote está a 116 mm de la mesa, así que **a 0° no cabe en ninguna distancia**: le faltan 15 mm, y 19 mm con un tope de 4 mm debajo. Al subir el brazo se libra. Después de librar la mesa no toca ni la caja ni el plato.
+
+| Lente a pivote | Ángulo en que roza la mesa | Mínimo con 5 mm de holgura | Mínimo que usará la webapp | Posición recomendada |
+| --- | --- | --- | --- | --- |
+| 100 mm | 9.8° | 12.1° | 13° | De cabeza (mínimo 10° por el plato) |
+| 120 mm | 8.4° | 10.5° | 11° | Derecho |
+| 140 mm | 7.4° | 9.2° | 10° | Derecho |
+| 160 mm | 6.5° | 8.2° | 9° | Derecho |
+| 180 mm | 5.9° | 7.3° | 8° | Derecho |
+
+Incluye un tope inferior de 4 mm. Sin funda ni cable conectado abajo. Cuenta: altura = 116 + L·sen θ − 134.9·cos θ.
+
+### Primero: comprobar de qué lado están las cámaras
+
+- [ ] **La lámina 5 parece tener el celular en espejo.** Dibuja las cámaras junto al borde izquierdo, visto desde la pantalla y con la cámara arriba. En el S24 FE deberían quedar detrás del borde **derecho**, el de los botones. Comprobarlo con el teléfono en la mano antes de tocar la placa. Si se confirma, también afecta a la posición horizontal.
+
+### Qué cambiar
+
+- [ ] Ranuras en la placa (7) para sujetar el celular en las dos posiciones, con el lente principal siempre en el eje del filtro. Reutilizar las mordazas (8) si se puede.
+- [ ] Derecho: agregar un **tope debajo del borde inferior**, de 4 mm de alto como máximo. Ese borde queda a 130.9 mm del eje y la placa llega solo a 71 mm, así que hace falta una extensión atornillada a la placa. Debe poder quitarse para usarlo de cabeza.
+- [ ] Dejar libre el puerto USB, o avisar que no se puede cargar durante la captura. Un cable recto por debajo chocaría con la mesa.
+- [ ] No apretar los botones de volumen ni de encendido en ninguna de las dos posiciones.
+- [ ] **Revisar el espacio con el brazo.** En una de las dos posiciones el borde ancho del celular (63.8 mm desde el eje) queda hacia el brazo, cuya cara está a unos 71 mm (medido a escala en la lámina 4). Quedan unos 7 mm: la mordaza actual no cabe ahí a la altura del lente. Según el lado real de las cámaras, eso pasa de cabeza. Opciones: una mordaza delgada, o ponerla por encima o por debajo del ancho del brazo.
+- [ ] La tapa (15) debe poder girarse 180° para cerrar el hueco en las dos posiciones.
+- [ ] Marcar en la placa "derecho" y "de cabeza".
+
+### Opcional: recuperar los 0° con el celular derecho
+
+- [ ] Una **base elevadora de 30 mm** debajo de la caja y del pie de la torre. No modifica ninguna otra pieza. A 0° dejaría unos 11 mm entre el celular y la mesa, con el lente a 120 mm o más. A 100 mm el límite de 10° sigue, porque lo pone el plato.
+
+### Por comprobar en el CAD
+
+1. Los ángulos mínimos de la tabla, con el tope y las mordazas reales.
+2. El lado de las cámaras y las medidas 31.1 y 13.5 mm con el teléfono real.
+3. El espacio entre celular, mordazas y brazo en las dos posiciones.
+4. Que las ranuras nuevas no debiliten la placa ni toquen el piñón (10), la corona (9) ni los 4 tornillos.
+5. Que el celular derecho no vibre ni se deslice con unos 60 mm fuera de la placa.
+
 ## Lo que no cambia
 
 Motores 17HS16-2004S1, sinfín 1:48, plato directo, fuente de 12 V y 2 A, convertidor a 5 V, luz con interruptor propio y filtro girado a mano.
@@ -102,5 +147,6 @@ Motores 17HS16-2004S1, sinfín 1:48, plato directo, fuente de 12 V y 2 A, conver
 ## Qué necesita saber el software al terminar
 
 1. El ángulo real al que acciona el interruptor.
-2. El ángulo mínimo seguro en cada una de las 5 distancias.
+2. El ángulo mínimo seguro en cada una de las 5 distancias, con el celular derecho, de cabeza y horizontal.
 3. Si cambió algún pin.
+4. Si se usará la base elevadora de 30 mm.
