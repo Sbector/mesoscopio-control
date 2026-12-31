@@ -1,0 +1,70 @@
+// node --test pruebas/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Base, FallaBase } from '../docs/base.js';
+import { Captura, PROGRAMAS, posiciones, nombreFoto } from '../docs/secuencia.js';
+
+const foto = { img: { close() {} }, blob: {}, datos: { brillo: 100 } };
+const armar = (mover, extra = {}) => {
+  const hechas = [], pausas = [];
+  const base = { conectada: true, mover, enlazar: async () => { base.conectada = true; }, parar: async () => {}, ...extra.base };
+  const c = new Captura({ base, camara: { foto: async () => foto, ...extra.camara }, guardar: extra.guardar ?? (async n => hechas.push(n)),
+    lista: posiciones('rapido', 140).slice(0, 5), pasada: 1, reposo: 0, alPausar: (p, m) => { pausas.push(m); if (p && extra.seguir) setTimeout(() => c.seguir(), 10); } });
+  return { c, base, hechas, pausas };
+};
+
+test('cada programa para en pasos completos y respeta el límite a 100 mm', () => {
+  for (const k in PROGRAMAS) {
+    assert.equal(200 % PROGRAMAS[k].fotos, 0);
+    const l = posiciones(k, 100);
+    assert.equal(l.length, PROGRAMAS[k].fotos * PROGRAMAS[k].alturas.length);
+    assert.ok(l.every(p => p.brazo >= 10 && p.plato < 3600));
+    assert.equal(new Set(l.map((p, i) => nombreFoto(i, 1, p))).size, l.length);
+  }
+});
+test('reconecta y repite la misma posición', async () => {
+  let n = 0;
+  const { c, base, hechas } = armar(async () => { if (++n === 3) { base.conectada = false; throw new FallaBase('desconectada'); } });
+  assert.equal(await c.correr(), true);
+  assert.equal(hechas.length, 5);
+  assert.equal(n, 6);
+});
+test('si no se puede guardar, pausa y repite esa foto', async () => {
+  let n = 0; const ok = [];
+  const { c, pausas } = armar(async () => {}, { seguir: true, guardar: async x => { if (++n === 2) throw new Error('x'); ok.push(x); } });
+  assert.equal(await c.correr(), true);
+  assert.equal(ok.length, 5);
+  assert.match(pausas[0], /guardar/);
+});
+test('se detiene si la base perdió el origen', async () => {
+  const { c } = armar(async () => { throw new FallaBase('origen'); });
+  await assert.rejects(c.correr(), { motivo: 'origen' });
+});
+test('repite una foto con la luz muy distinta', async () => {
+  let n = 0;
+  const { c, hechas } = armar(async () => {}, { camara: { foto: async () => ({ ...foto, datos: { brillo: ++n === 3 ? 10 : 100 } }) } });
+  await c.correr();
+  assert.equal(hechas.length, 5); assert.equal(n, 6); assert.equal(c.repetidas, 1);
+});
+test('la conexión Bluetooth numera, responde, avisa y falla bien', async () => {
+  const enviadas = [], aviso = new EventTarget(), disp = new EventTarget();
+  const decir = t => { aviso.value = new TextEncoder().encode(t); aviso.dispatchEvent(new Event('characteristicvaluechanged')); };
+  aviso.startNotifications = async () => {};
+  const orden = { writeValueWithResponse: async b => { const t = new TextDecoder().decode(b); enviadas.push(t); const n = t.split(' ')[0];
+    setTimeout(() => { if (/MOVER 14.40 75.00/.test(t)) decir(`${n} LISTO 14.40 75.00`); else if (/HOLA|PARAR/.test(t)) decir(`${n} LISTO 0 0`); else if (/LENTE/.test(t)) decir(`${n} ERROR limites`); }, 1); } };
+  disp.gatt = { connected: false, connect: async () => { disp.gatt.connected = true; return { getPrimaryService: async () => ({ getCharacteristic: async u => u.includes('-0002-4d65') || u.startsWith('6d65736f-0002') ? orden : aviso }) }; } };
+  Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => disp } }, configurable: true });
+  const b = new Base(), avisos = []; b.alAviso = t => avisos.push(t);
+  await b.conectar();
+  assert.deepEqual(await b.mover(14.4, 75), [14.4, 75]);
+  await assert.rejects(b.lente(130), { motivo: 'limites' });
+  decir('0 ESTADO lista'); decir('0 BOTON');
+  assert.deepEqual(avisos, ['ESTADO lista', 'BOTON']);
+  const cola = b.origen();
+  disp.gatt.connected = false; disp.dispatchEvent(new Event('gattserverdisconnected'));
+  await assert.rejects(cola, { motivo: 'desconectada' });
+  await b.enlazar(); await b.enlazar();
+  decir('0 BOTON');
+  assert.equal(avisos.filter(a => a === 'BOTON').length, 2);  // sin escuchas duplicadas
+  assert.equal(enviadas.at(-1), '1 HOLA');
+});

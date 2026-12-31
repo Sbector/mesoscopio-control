@@ -1,0 +1,19 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1f1f);--ink:light-dark(#102525,#e8f2f1);--soft:light-dark(#dcebea,#173534);--line:light-dark(#6f9997,#4c7a77);--act:#b93a1b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+header{background:#144444;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:baseline}
+h1{font-size:22px;margin:0}header p{margin:0;font-size:15px}h2{font-size:28px;line-height:1.1;margin:22px 0 10px}p{margin:0 0 14px}
+main{max-width:640px;margin:auto;padding:0 16px 40px}
+#visor{background:#061212;position:relative}video{display:block;width:100%;height:42vh;object-fit:contain}
+#mira{position:absolute;inset:0;margin:auto;width:72px;height:72px;border:2px solid #fff;border-radius:50%;pointer-events:none}
+button{font:inherit;font-weight:650;width:100%;min-height:54px;margin:0 0 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:8px 16px}
+button.p{background:var(--act);border-color:var(--act);color:#fff}button.r{color:light-dark(#a3260e,#ff9a80)}button:disabled{opacity:.45}
+:focus-visible,.op input:focus-visible+span{outline:3px solid var(--act);outline-offset:2px}
+#aviso{margin:16px 0 0;padding:12px 14px;border-radius:10px;background:var(--soft);font-weight:600}#aviso.mal{background:light-dark(#fbe0d9,#4a1c12)}
+.op{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}.op label{position:relative}.op input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
+.op span{display:block;height:100%;padding:12px 8px;text-align:center;border:2px solid var(--line);border-radius:10px;font-size:15px}.op b{display:block;font-size:17px}
+.op input:checked+span{background:#144444;border-color:#144444;color:#fff}
+.lista{padding-left:20px;margin:0 0 18px}.lista li{margin:6px 0}.nota{font-size:15px;opacity:.85}
+.desl{display:block;margin:0 0 14px;font-weight:600}.desl input{width:100%;height:44px;accent-color:var(--act)}.desl span{display:flex;justify-content:space-between;font-weight:400;font-size:15px}.desl i{font-style:normal}
+canvas{display:block;width:100%;border-radius:10px;background:var(--soft);margin:0 0 14px}
+#cuenta{font-size:22px}#cuenta b{font-size:64px;line-height:1}progress{width:100%;height:18px;accent-color:var(--act)}

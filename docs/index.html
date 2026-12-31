@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mesoscopio</title><meta name="description" content="Control de motores y captura de fotos del mesoscopio">
+<meta name="theme-color" content="#144444"><link rel="icon" href="icono.svg"><link rel="manifest" href="app.webmanifest"><link rel="stylesheet" href="estilo.css"></head>
+<body>
+<header><h1>Mesoscopio</h1><p id="paso">Paso 1 de 5</p></header>
+<div id="visor" hidden><video id="video" playsinline muted autoplay></video><div id="mira"></div></div>
+<main>
+<p id="aviso" role="status" hidden></p>
+
+<section id="s1"><h2>Conecta la base</h2>
+<p>Enciende el mesoscopio y ten activado el Bluetooth del celular.</p>
+<button id="conectar" class="p">Conectar</button><button id="demo">Probar sin el aparato</button></section>
+
+<section id="s2" hidden><h2>¿De qué tamaño es el objeto?</h2>
+<div class="op" role="radiogroup" aria-label="Tamaño del objeto">
+<label><input type="radio" name="tam" value="100"><span><b>Pequeño</b>hasta 4 cm</span></label>
+<label><input type="radio" name="tam" value="120"><span><b>Mediano</b>hasta 8 cm</span></label>
+<label><input type="radio" name="tam" value="140" checked><span><b>Grande</b>hasta 11 cm</span></label></div>
+<p>Atornilla el módulo de la cámara en los agujeros de <b id="lente">140 mm</b>.</p>
+<ul class="lista"><li>Pon el objeto en el centro del plato. Si es pequeño, súbelo en un pedestal.</li><li>Enciende la luz del aparato y apaga las demás si puedes.</li><li>Deja libre el recorrido del brazo.</li></ul>
+<button id="mover" class="p">Listo, mover el brazo</button><p class="nota">El brazo subirá hasta el tope y bajará a 45°. Aparta las manos.</p></section>
+
+<section id="s3" hidden><h2>Ajusta la imagen</h2>
+<div id="s3a"><p>Al abrirla, el celular pedirá permiso para usar la cámara.</p><button id="camara" class="p">Abrir la cámara</button></div>
+<div id="s3b" hidden><p>Gira el piñón del filtro hasta que desaparezcan los brillos del objeto. Después, ajusta el enfoque y la luz.</p>
+<button id="ajustar" class="p">Ajustar enfoque y luz</button>
+<div id="s3c" hidden><label class="desl">Enfoque<input type="range" id="foco"><span><i>Más cerca</i><i>Más lejos</i></span></label>
+<label class="desl">Luz<input type="range" id="luz" min="-2" max="2" step="0.25" value="0"><span><i>Más oscura</i><i>Más clara</i></span></label>
+<p>Así se ve el centro de una foto, a tamaño real:</p><canvas id="recorte" width="800" height="600"></canvas>
+<button id="muestra">Tomar otra foto de prueba</button><button id="nitida" class="p">Se ve nítida, seguir</button></div></div></section>
+
+<section id="s4" hidden><h2>Elige la calidad</h2>
+<div class="op" role="radiogroup" aria-label="Calidad" id="programas"></div>
+<p>Las fotos se guardan en una carpeta nueva, dentro de la que elijas.</p>
+<button id="carpeta">Elegir carpeta</button><p id="nombre" class="nota"></p>
+<button id="iniciar" class="p" disabled>Iniciar captura</button><p class="nota">Empieza 5 segundos después, para que no toques el celular mientras trabaja.</p></section>
+
+<section id="s5" hidden><h2 id="t5">Capturando</h2>
+<p id="cuenta"><b id="hechas">0</b> de <span id="total">0</span> fotos</p><progress id="barra" max="1" value="0"></progress><p id="resta" class="nota"></p>
+<div id="durante"><button id="pausa">Pausar</button><button id="parar" class="r">Parar</button></div>
+<div id="fin" hidden><p id="resumen"></p><button id="voltear" class="p">Voltear el objeto y repetir</button><button id="otro">Escanear otro objeto</button></div></section>
+</main><script type="module" src="app.js"></script></body></html>
