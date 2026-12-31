@@ -16,6 +16,7 @@ const MOTIVOS = {
   ocupada: 'La base todavía se está moviendo. Espera un momento y repite.',
   parada: 'El movimiento se detuvo.',
   'sin respuesta': 'La base no responde. Apágala, enciéndela y vuelve a conectar.',
+  enlace: 'No se pudo volver a conectar con la base. Revisa que esté encendida.',
   escritura: 'No se pudo enviar la orden a la base. Inténtalo otra vez.',
 };
 function avisar(t, mal = false) { $('aviso').textContent = t; $('aviso').hidden = !t; $('aviso').className = mal ? 'mal' : ''; }
@@ -36,7 +37,8 @@ const falla = t => Object.assign(new Error(t), { aviso: t });
 
 // 1. Conectar
 async function conectar(nueva) {
-  avisar('Conectando…');
+  avisar('Elige «Mesoscopio Web» en la lista de Chrome.');
+  nueva.alFase = t => { if (!captura) avisar(t + '…'); };
   await nueva.conectar();
   base = nueva;
   base.alAviso = t => {
@@ -49,8 +51,9 @@ async function conectar(nueva) {
 accion('conectar', async () => {
   if (!navigator.bluetooth) throw falla('Este navegador no puede usar Bluetooth. Abre la página en Chrome, en un celular Android.');
   try { await conectar(new Base()); } catch (e) {
-    if (e.name === 'NotFoundError') { avisar('No se eligió ningún aparato.'); return; }
-    throw e.motivo ? e : falla('No se pudo conectar. Revisa el Bluetooth y que la base esté encendida.');
+    if (e.name === 'NotFoundError') { avisar('No se eligió ningún aparato. Si no aparecía en la lista, revisa que la base esté encendida.'); return; }
+    if (e.motivo === 'enlace') throw falla(`No se pudo conectar. Se detuvo en: ${e.fase} (${e.detalle}). Apaga y enciende la base e inténtalo otra vez.`);
+    throw e.motivo ? e : falla(`No se pudo conectar (${e.name}: ${e.message}).`);
   }
 });
 accion('demo', () => conectar(new BaseDemo()));

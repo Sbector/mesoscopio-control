@@ -20,7 +20,18 @@ Haz esta prueba con los motores sueltos, sin sinfín ni brazo. Si el motor del b
 5. Anota hacia dónde gira durante la búsqueda. Tiene que ser el sentido que **sube** el brazo. Si no, cambia `INVERTIR_BRAZO` a `true`.
 6. Escribe `mover 90 45`. El plato debe girar un cuarto de vuelta.
 
-## Probar el disparo con el celular
+## Probar la webapp en la mesa
+
+Sirve sin interruptor, sin drivers y sin motores.
+
+1. Escribe `mesa si`. El interruptor se simula. No lo uses con el brazo montado: el aparato no sabría dónde está el tope.
+2. Abre la webapp en Chrome, pulsa **Conectar** y elige **Mesoscopio Web**. No lo vincules desde los ajustes de Bluetooth.
+3. El monitor serie muestra `Bluetooth: conectado` y después `Bluetooth: webapp lista`.
+4. Al terminar escribe `mesa no`, o reinicia la placa.
+
+## Probar el disparo con la cámara normal
+
+Es el otro modo de la base. Escribe `modo control` y espera a que reinicie. Para volver a la webapp, `modo web`.
 
 1. En los ajustes de Bluetooth del celular, vincula **Mesoscopio**.
 2. Abre la cámara. En sus ajustes, las teclas de volumen deben servir para tomar fotos.
@@ -30,7 +41,7 @@ Haz esta prueba con los motores sueltos, sin sinfín ni brazo. Si el motor del b
 
 - **Botón corto:** iniciar, pausar o seguir. **Botón largo (1.5 s):** parar. Después de parar busca el origen otra vez.
 - **LED:** fijo, lista; lento, trabajando; rápido, hay un aviso que se lee con `estado`.
-- **Órdenes:** `origen`, `iniciar`, `pausa`, `parar`, `foto`, `estado`, `mover PLATO BRAZO`, `lente 100` a `lente 180`, `programa rapido`, `programa normal`, `programa detallado`.
+- **Órdenes:** `origen`, `iniciar`, `pausa`, `parar`, `foto`, `estado`, `mover PLATO BRAZO`, `lente 100` a `lente 180`, `programa rapido`, `programa normal`, `programa detallado`, `modo web`, `modo control`, `mesa si`, `mesa no`.
 - Al cambiar de agujeros en el brazo, escribe la distancia nueva con `lente`. Con 100 mm el brazo no baja de 10°.
 
 Con la webapp conectada, el botón corto pausa o sigue la captura de la webapp y el largo la para.

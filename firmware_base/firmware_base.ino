@@ -4,6 +4,7 @@
 #include <NimBLEDevice.h>
 #include <NimBLEHIDDevice.h>
 #include <Preferences.h>
+#include <esp_mac.h>
 #include "protocolo.h"
 
 using namespace meso;
@@ -42,9 +43,9 @@ void enviarWeb(const char* s) {
 }
 
 struct Conexion : NimBLEServerCallbacks {
-  // Se sigue anunciando para que Chrome encuentre la base aunque el celular ya esté emparejado.
-  void onConnect(NimBLEServer*, NimBLEConnInfo&) override { NimBLEDevice::startAdvertising(); }
-  void onDisconnect(NimBLEServer*, NimBLEConnInfo& i, int) override {
+  void onConnect(NimBLEServer*, NimBLEConnInfo&) override { Serial.println("Bluetooth: conectado"); NimBLEDevice::startAdvertising(); }
+  void onDisconnect(NimBLEServer*, NimBLEConnInfo& i, int motivo) override {
+    Serial.printf("Bluetooth: desconectado (%d)\n", motivo);
     if (i.getConnHandle() == idControl) { conectado = false; idControl = 0xFFFF; }
     if (i.getConnHandle() == idWeb) { web = false; idWeb = 0xFFFF; }
     NimBLEDevice::startAdvertising();
@@ -55,7 +56,10 @@ struct Conexion : NimBLEServerCallbacks {
 };
 
 struct Ordenes : NimBLECharacteristicCallbacks {
-  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) override {
+  void onWrite(NimBLECharacteristic* c, NimBLEConnInfo& i) override {
+    // La primera orden también abre la sesión, por si el aviso de suscripción no llega.
+    if (i.getConnHandle() != idWeb) { idWeb = i.getConnHandle(); webNueva = true; }
+    web = true;
     char t[LARGO_ORDEN] = "";
     strlcpy(t, c->getValue().c_str(), sizeof t);
     xQueueSend(ordenes, t, 0);  // se atiende en loop(), no en la tarea de Bluetooth
@@ -63,34 +67,50 @@ struct Ordenes : NimBLECharacteristicCallbacks {
 };
 struct Avisos : NimBLECharacteristicCallbacks {
   void onSubscribe(NimBLECharacteristic*, NimBLEConnInfo& i, uint16_t v) override {
-    if (v) { idWeb = i.getConnHandle(); web = true; webNueva = true; }
+    if (v) { Serial.println("Bluetooth: webapp lista"); idWeb = i.getConnHandle(); web = true; webNueva = true; }
     else if (i.getConnHandle() == idWeb) { web = false; idWeb = 0xFFFF; }
   }
 };
 
+// Dos modos separados. Con "web" la base no se empareja: Android mezclaba el control remoto con la webapp.
+// Con "control" dispara la cámara normal del celular y sí se empareja.
+bool modoControl = false;
+
 void iniciarBluetooth() {
-  NimBLEDevice::init("Mesoscopio");
-  NimBLEDevice::setSecurityAuth(true, false, true);
+  const char* nombre = modoControl ? "Mesoscopio" : "Mesoscopio Web";
+  NimBLEDevice::init(nombre);
+  if (!modoControl) {  // otra dirección, para que un emparejamiento anterior no estorbe
+    uint8_t mac[6], dir[6];
+    esp_read_mac(mac, ESP_MAC_BT);
+    for (int i = 0; i < 6; i++) dir[i] = mac[5 - i];
+    dir[0] ^= 0x5A;
+    dir[5] |= 0xC0;
+    if (!NimBLEDevice::setOwnAddr(dir) || !NimBLEDevice::setOwnAddrType(BLE_OWN_ADDR_RANDOM)) Serial.println("No se pudo fijar la direccion Bluetooth");
+  }
   auto* servidor = NimBLEDevice::createServer();
   servidor->setCallbacks(new Conexion());
-  auto* hid = new NimBLEHIDDevice(servidor);
-  informe = hid->getInputReport(1);
-  hid->setManufacturer("Mesoscopio");
-  hid->setPnp(0x02, 0xFFFF, 0x0001, 0x0001);
-  hid->setHidInfo(0x00, 0x01);
-  hid->setReportMap((uint8_t*)MAPA_HID, sizeof(MAPA_HID));
-  hid->setBatteryLevel(100);
-  auto* servicio = servidor->createService(SERVICIO_WEB);
-  servicio->createCharacteristic(ORDEN_WEB, NIMBLE_PROPERTY::WRITE)->setCallbacks(new Ordenes());
-  aviso = servicio->createCharacteristic(AVISO_WEB, NIMBLE_PROPERTY::NOTIFY);
-  aviso->setCallbacks(new Avisos());
-  servidor->start();
   auto* anuncio = NimBLEDevice::getAdvertising();
-  anuncio->setAppearance(0x03C0);
-  anuncio->addServiceUUID(hid->getHidService()->getUUID());
   anuncio->enableScanResponse(true);
-  anuncio->addServiceUUID(SERVICIO_WEB);
-  anuncio->setName("Mesoscopio");
+  if (modoControl) {
+    NimBLEDevice::setSecurityAuth(true, false, true);
+    auto* hid = new NimBLEHIDDevice(servidor);
+    informe = hid->getInputReport(1);
+    hid->setManufacturer("Mesoscopio");
+    hid->setPnp(0x02, 0xFFFF, 0x0001, 0x0001);
+    hid->setHidInfo(0x00, 0x01);
+    hid->setReportMap((uint8_t*)MAPA_HID, sizeof(MAPA_HID));
+    hid->setBatteryLevel(100);
+    anuncio->setAppearance(0x03C0);
+    anuncio->addServiceUUID(hid->getHidService()->getUUID());
+  } else {
+    auto* servicio = servidor->createService(SERVICIO_WEB);
+    servicio->createCharacteristic(ORDEN_WEB, NIMBLE_PROPERTY::WRITE)->setCallbacks(new Ordenes());
+    aviso = servicio->createCharacteristic(AVISO_WEB, NIMBLE_PROPERTY::NOTIFY);
+    aviso->setCallbacks(new Avisos());
+    anuncio->addServiceUUID(SERVICIO_WEB);
+  }
+  servidor->start();
+  anuncio->setName(nombre);
   if (!anuncio->start()) Serial.println("No se pudo anunciar por Bluetooth");
 }
 
@@ -99,12 +119,14 @@ struct Base : Aparato {
   uint32_t soltarEn = 0;
   int lecturas = 0;
   bool limite = false;
+  bool simulado = false;  // interruptor simulado, para probar en la mesa
+  long umbral = 0;
 
   uint32_t ms() override { return millis(); }
   bool interruptor() override { return limite; }
   bool telefono() override { return conectado; }
   long brazo() override { return mBrazo->getCurrentPosition(); }
-  void fijarBrazo(long p) override { mBrazo->setCurrentPosition(p); }
+  void fijarBrazo(long p) override { mBrazo->setCurrentPosition(p); if (simulado) umbral = p; }
   void moverBrazo(long d, long v) override { mBrazo->setSpeedInHz(v); mBrazo->moveTo(d); }
   long plato() override { return mPlato->getCurrentPosition(); }
   void moverPlato(long d) override { mPlato->moveTo(d); }
@@ -122,7 +144,7 @@ struct Base : Aparato {
     soltarEn = millis() + 60;
   }
   void actualizar() {  // cada milisegundo
-    bool v = digitalRead(LIMITE) == HIGH;  // NC a GND: alto = pulsado o cable suelto
+    bool v = simulado ? brazo() >= umbral : digitalRead(LIMITE) == HIGH;  // NC a GND: alto = pulsado o cable suelto
     lecturas = v == limite ? 0 : lecturas + 1;
     if (lecturas >= 4) { limite = v; lecturas = 0; }
     if (soltarEn && (int32_t)(millis() - soltarEn) >= 0) {
@@ -143,7 +165,8 @@ void mostrarEstado() {
   static const char* F[] = {"", "interruptor pegado o cable suelto", "no se encontro el interruptor", "limite inesperado", "telefono sin conectar"};
   Serial.printf("%s | foto %d de %d | programa %s | lente %d mm | brazo %.2f | telefono %s | limite %s", E[(int)captura.estado()],
                 captura.fotos(), captura.total(), PROGRAMAS[captura.programa].nombre, captura.distancia, gradosBrazo(base.brazo()),
-                conectado ? "si" : "no", base.limite ? "pulsado" : "libre");
+                modoControl ? (conectado ? "si" : "no") : web ? "webapp" : "no", base.limite ? "pulsado" : "libre");
+  Serial.printf(" | modo %s%s", modoControl ? "control" : "web", base.simulado ? " | INTERRUPTOR SIMULADO" : "");
   if (captura.falla() != Falla::Ninguna) Serial.printf(" | AVISO: %s", F[(int)captura.falla()]);
   Serial.println();
 }
@@ -158,13 +181,23 @@ void orden(String s) {
   else if (s == "parar") captura.parar();
   else if (s == "foto") { if (conectado && !captura.ocupada()) base.disparar(); }
   else if (s == "estado") {}
+  else if (s == "modo web" || s == "modo control") {
+    memoria.putBool("control", s == "modo control");
+    Serial.println("Reiniciando...");
+    delay(200);
+    ESP.restart();
+  } else if (s == "mesa si" && !captura.ocupada() && !base.moviendo()) {  // solo con los motores sueltos
+    captura.parar();
+    base.umbral = base.brazo() + pasosBrazo(10);
+    base.simulado = true;
+  } else if (s == "mesa no" && !captura.ocupada()) { captura.parar(); base.simulado = false; }
   else if (sscanf(s.c_str(), "mover %f %f", &a, &b) == 2) { if (!captura.mover(a, b)) Serial.println("No se puede mover ahi ahora"); }
   else if (sscanf(s.c_str(), "lente %d", &n) == 1 && distanciaValida(n) && !captura.ocupada()) { captura.distancia = n; memoria.putInt("lente", n); }
   else if (s.startsWith("programa ") && !captura.ocupada()) {
     bool hallado = false;
     for (int i = 0; i < 3; i++) if (s.substring(9) == PROGRAMAS[i].nombre) { captura.programa = i; memoria.putInt("programa", i); hallado = true; }
     if (!hallado) Serial.println("Programas: rapido, normal, detallado");
-  } else Serial.println("Ordenes: origen, iniciar, pausa, parar, foto, estado, mover PLATO BRAZO, lente 100-180, programa NOMBRE");
+  } else Serial.println("Ordenes: origen, iniciar, pausa, parar, foto, estado, mover PLATO BRAZO, lente 100-180, programa NOMBRE, modo web, modo control, mesa si, mesa no");
   mostrarEstado();
 }
 
@@ -213,6 +246,7 @@ void setup() {
   mBrazo->setSpeedInHz(1700);
   mBrazo->setAcceleration(6000);
   memoria.begin("mesoscopio");
+  modoControl = memoria.getBool("control", false);
   captura.programa = constrain(memoria.getInt("programa", 1), 0, 2);
   int lente = memoria.getInt("lente", 140);
   captura.distancia = distanciaValida(lente) ? lente : 140;

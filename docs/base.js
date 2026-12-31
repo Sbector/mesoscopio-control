@@ -22,15 +22,36 @@ export class Base {
     });
     await this.enlazar();
   }
+  alFase = () => {};
   get conectada() { return !!this.#disp?.gatt.connected; }
+  // Chrome puede quedarse esperando sin fin: cada fase tiene límite y se intenta dos veces.
   async enlazar() {
-    const s = await (await this.#disp.gatt.connect()).getPrimaryService(SERVICIO);
-    this.#orden = await s.getCharacteristic(ORDEN);
+    for (let intento = 1; ; intento++) {
+      try { await this.#enlazar(); return; } catch (e) {
+        this.#disp.gatt.disconnect();
+        if (intento === 2) throw e;
+        await espera(800);
+      }
+    }
+  }
+  async #fase(nombre, ms, promesa) {
+    this.alFase(nombre);
+    let t;
+    const fin = new Promise((_, no) => { t = setTimeout(() => no(new Error('sin respuesta')), ms); });
+    try { return await Promise.race([promesa, fin]); }
+    catch (e) { throw e instanceof FallaBase ? e : Object.assign(new FallaBase('enlace'), { fase: nombre, detalle: `${e.name}: ${e.message}` }); }
+    finally { clearTimeout(t); }
+  }
+  async #enlazar() {
+    const gatt = await this.#fase('Abriendo la conexión', 20000, this.#disp.gatt.connect());
+    const s = await this.#fase('Buscando el servicio de la base', 12000, gatt.getPrimaryService(SERVICIO));
+    this.#orden = await this.#fase('Preparando las órdenes', 8000, s.getCharacteristic(ORDEN));
     this.#aviso?.removeEventListener('characteristicvaluechanged', this.#leer);
-    this.#aviso = await s.getCharacteristic(AVISO);
+    this.#aviso = await this.#fase('Preparando los avisos', 8000, s.getCharacteristic(AVISO));
     this.#aviso.addEventListener('characteristicvaluechanged', this.#leer);
     this.#n = 0;  // la base reinicia la cuenta en cada conexión
-    await this.#aviso.startNotifications();
+    await this.#fase('Activando los avisos', 8000, this.#aviso.startNotifications());
+    this.alFase('Saludando a la base');
     await this.enviar('HOLA');
   }
   #leer = e => {
@@ -61,7 +82,7 @@ export class Base {
 
 // Base simulada, para probar la webapp sin el aparato.
 export class BaseDemo {
-  alAviso = () => {}; conectada = false; origenListo = false; mm = 140; pos = [0, 90];
+  alAviso = () => {}; alFase = () => {}; conectada = false; origenListo = false; mm = 140; pos = [0, 90];
   async conectar() { await this.enlazar(); }
   async enlazar() { await espera(200); this.conectada = true; }
   async #ver() { if (!this.conectada) throw new FallaBase('desconectada'); }

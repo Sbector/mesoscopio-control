@@ -47,12 +47,13 @@ test('repite una foto con la luz muy distinta', async () => {
   assert.equal(hechas.length, 5); assert.equal(n, 6); assert.equal(c.repetidas, 1);
 });
 test('la conexión Bluetooth numera, responde, avisa y falla bien', async () => {
+  let cuelga = 1;  // el primer intento falla
   const enviadas = [], aviso = new EventTarget(), disp = new EventTarget();
   const decir = t => { aviso.value = new TextEncoder().encode(t); aviso.dispatchEvent(new Event('characteristicvaluechanged')); };
   aviso.startNotifications = async () => {};
   const orden = { writeValueWithResponse: async b => { const t = new TextDecoder().decode(b); enviadas.push(t); const n = t.split(' ')[0];
     setTimeout(() => { if (/MOVER 14.40 75.00/.test(t)) decir(`${n} LISTO 14.40 75.00`); else if (/HOLA|PARAR/.test(t)) decir(`${n} LISTO 0 0`); else if (/LENTE/.test(t)) decir(`${n} ERROR limites`); }, 1); } };
-  disp.gatt = { connected: false, connect: async () => { disp.gatt.connected = true; return { getPrimaryService: async () => ({ getCharacteristic: async u => u.includes('-0002-4d65') || u.startsWith('6d65736f-0002') ? orden : aviso }) }; } };
+  disp.gatt = { connected: false, disconnect: () => { disp.gatt.connected = false; }, connect: async () => { if (cuelga-- > 0) throw new Error('GATT'); disp.gatt.connected = true; return { getPrimaryService: async () => ({ getCharacteristic: async u => u.includes('-0002-4d65') || u.startsWith('6d65736f-0002') ? orden : aviso }) }; } };
   Object.defineProperty(globalThis, 'navigator', { value: { bluetooth: { requestDevice: async () => disp } }, configurable: true });
   const b = new Base(), avisos = []; b.alAviso = t => avisos.push(t);
   await b.conectar();
@@ -67,4 +68,6 @@ test('la conexión Bluetooth numera, responde, avisa y falla bien', async () => 
   decir('0 BOTON');
   assert.equal(avisos.filter(a => a === 'BOTON').length, 2);  // sin escuchas duplicadas
   assert.equal(enviadas.at(-1), '1 HOLA');
+  cuelga = 9;
+  await assert.rejects(b.enlazar(), { motivo: 'enlace', fase: 'Abriendo la conexión' });
 });
